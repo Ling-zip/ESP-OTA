@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="docx-page-size" content="A4">
+<title>ESP32 → nRF52 BLE OTA 项目：问题方案、优化清单与项目总结</title>
+<style>
+:root {
+  --typography-fontFamily-heading: 微软雅黑, Microsoft YaHei, PingFang SC;
+  --typography-fontFamily-body: 微软雅黑, Microsoft YaHei, PingFang SC;
+  --typography-fontFamily-bodyLatin: Calibri, Helvetica Neue, sans-serif;
+  --typography-fontFamily-data: DIN Next, Arial, sans-serif;
+  --typography-fontFamily-code: Consolas, Source Code Pro, monospace;
+  --typography-fontSize-title: 28pt;
+  --typography-fontSize-subtitle: 18pt;
+  --typography-fontSize-h1: 20pt;
+  --typography-fontSize-coverTitle: 22pt;
+  --typography-fontSize-coverCategory: 14pt;
+  --typography-fontSize-sectionHeader: 13pt;
+  --typography-fontSize-h2: 15pt;
+  --typography-fontSize-h3: 13pt;
+  --typography-fontSize-body: 12pt;
+  --typography-fontSize-small: 9pt;
+  --typography-fontSize-tiny: 8pt;
+  --typography-fontSize-caption: 9pt;
+  --typography-fontSize-dataLabel: 10pt;
+  --typography-lineHeight-title: 1.3;
+  --typography-lineHeight-body: 1.6;
+  --typography-lineHeight-compact: 1.2;
+  --typography-fontWeight-heading: 600;
+  --typography-fontWeight-body: 400;
+  --typography-fontWeight-emphasis: 500;
+  --color-primary: #1565C0;
+  --color-secondary: #0288D1;
+  --color-accent: #00897B;
+  --color-text: #212121;
+  --color-textSecondary: #616161;
+  --color-heading: #1A237E;
+  --color-divider: #E0E0E0;
+  --color-background: #FFFFFF;
+  --color-surface: #F5F7FA;
+  --color-dataViz-series1: #1565C0;
+  --color-dataViz-series2: #00897B;
+  --color-dataViz-series3: #F9A825;
+  --color-dataViz-series4: #E53935;
+  --color-dataViz-series5: #7B1FA2;
+  --color-dataViz-series6: #0288D1;
+  --spacing-paragraph: 0.75em;
+  --spacing-paragraphAfter: 0.75em;
+  --spacing-indent: 0em;
+  --spacing-sectionGap: 2.5em;
+  --spacing-cardPadding: 1.5em;
+  --layout-marginTop: 2.5cm;
+  --layout-marginBottom: 2.0cm;
+  --layout-marginLeft: 2.5cm;
+  --layout-marginRight: 2.5cm;
+  --layout-pageSize: A4;
+  --layout-maxContentWidth: 160mm;
+  --fs-h1: var(--typography-fontSize-h1);
+  --fs-h2: var(--typography-fontSize-h2);
+  --fs-h3: var(--typography-fontSize-h3);
+  --fs-h4: var(--typography-fontSize-body);
+  --fs-body: var(--typography-fontSize-body);
+  --fs-small: var(--typography-fontSize-small);
+  --fs-tiny: var(--typography-fontSize-tiny);
+  --fs-cover-title: var(--typography-fontSize-title);
+  --fs-cover-subtitle: var(--typography-fontSize-subtitle);
+  --fs-cover-category: var(--typography-fontSize-coverCategory);
+  --fs-code: var(--typography-fontSize-small);
+  --ff-heading: var(--typography-fontFamily-heading);
+  --ff-body: var(--typography-fontFamily-body);
+  --ff-code: var(--typography-fontFamily-code);
+  --lh-body: var(--typography-lineHeight-body);
+  --lh-heading: var(--typography-lineHeight-title);
+  --fw-bold: var(--typography-fontWeight-heading);
+  --fw-normal: var(--typography-fontWeight-body);
+  --page-content-width: var(--layout-maxContentWidth);
+  --space-none: 0;
+  --space-h1-top: 0;
+  --space-h1-bottom: 1.0em;
+  --space-h2-top: 1.8em;
+  --space-h2-bottom: 0.7em;
+  --space-h3-top: 1.3em;
+  --space-h3-bottom: 0.5em;
+  --space-h4-top: 1.0em;
+  --space-h4-bottom: 0.45em;
+  --space-paragraph: var(--spacing-paragraphAfter);
+  --space-list-item: 0.35em;
+  --space-table-cell: 4pt 6pt;
+  --space-code: 1pt 3pt;
+  --space-callout: 7pt 9pt;
+  --space-divider: 1.2em;
+  --space-cover-top: 58mm;
+  --space-cover-title-gap: 0.55em;
+  --space-cover-subtitle-gap: 0.85em;
+  --space-cover-meta-gap: 2.0em;
+  --space-heading-underline: 0.25em;
+  --space-list-indent: 1.6em;
+  --space-table-top: 0.6em;
+  --space-table-bottom: 0.9em;
+  --letter-spacing-cover: 0.08em;
+  --text-indent: 2em;
+  --table-width: 100%;
+  --table-font: var(--fs-small);
+  --border-divider: 0.5pt solid var(--color-divider);
+  --border-table: 0.5pt solid #BFCBD9;
+  --color-code-bg: #F2F6FC;
+  --color-code-text: #B3261E;
+  --color-table-head: #EAF2FB;
+  --color-blockquote-bg: #F5F7FA;
+}
+
+body {
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+  background: var(--color-background);
+  max-width: var(--page-content-width);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+section[role="cover"] {
+  text-align: center;
+}
+
+section[role="cover"] p {
+  text-align: center;
+  text-indent: var(--space-none);
+  margin-left: var(--space-none);
+  margin-right: var(--space-none);
+}
+
+.cover-category {
+  margin-top: var(--space-cover-top);
+  margin-bottom: var(--space-none);
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-category);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  letter-spacing: var(--letter-spacing-cover);
+}
+
+.cover-title {
+  margin-top: var(--space-cover-title-gap);
+  margin-bottom: var(--space-none);
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-title);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-bold);
+  color: var(--color-heading);
+}
+
+.cover-subtitle {
+  margin-top: var(--space-cover-subtitle-gap);
+  margin-bottom: var(--space-none);
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-subtitle);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-normal);
+  color: var(--color-primary);
+}
+
+.cover-meta {
+  margin-top: var(--space-cover-meta-gap);
+  margin-bottom: var(--space-none);
+  font-size: var(--fs-small);
+  color: var(--color-textSecondary);
+}
+
+section[role="body"] h1,
+section[role="body"] h2,
+section[role="body"] h3,
+section[role="body"] h4 {
+  font-family: var(--ff-heading);
+  color: var(--color-heading);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+}
+
+section[role="body"] h1 {
+  margin-top: var(--space-h1-top);
+  margin-bottom: var(--space-h1-bottom);
+  font-size: var(--fs-h1);
+}
+
+section[role="body"] h2 {
+  margin-top: var(--space-h2-top);
+  margin-bottom: var(--space-h2-bottom);
+  padding-bottom: var(--space-heading-underline);
+  border-bottom: var(--border-divider);
+  font-size: var(--fs-h2);
+}
+
+section[role="body"] h3 {
+  margin-top: var(--space-h3-top);
+  margin-bottom: var(--space-h3-bottom);
+  font-size: var(--fs-h3);
+}
+
+section[role="body"] h4 {
+  margin-top: var(--space-h4-top);
+  margin-bottom: var(--space-h4-bottom);
+  font-size: var(--fs-h4);
+}
+
+section[role="body"] p.heading-level-3,
+section[role="body"] p.heading-level-4 {
+  font-family: var(--ff-heading);
+  color: var(--color-heading);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+  text-align: left;
+  text-indent: var(--space-none);
+}
+
+section[role="body"] p.heading-level-3 {
+  margin-top: var(--space-h3-top);
+  margin-bottom: var(--space-h3-bottom);
+  font-size: var(--fs-h3);
+}
+
+section[role="body"] p.heading-level-4 {
+  margin-top: var(--space-h4-top);
+  margin-bottom: var(--space-h4-bottom);
+  font-size: var(--fs-h4);
+}
+
+section[role="body"] p {
+  margin-top: var(--space-none);
+  margin-bottom: var(--space-paragraph);
+  text-align: justify;
+  text-indent: var(--text-indent);
+  line-height: var(--lh-body);
+}
+
+section[role="body"] ul,
+section[role="body"] ol {
+  margin-top: var(--space-none);
+  margin-bottom: var(--space-paragraph);
+  padding-left: var(--space-list-indent);
+}
+
+section[role="body"] li {
+  margin-top: var(--space-none);
+  margin-bottom: var(--space-list-item);
+  line-height: var(--lh-body);
+  text-align: justify;
+}
+
+section[role="body"] strong {
+  font-weight: var(--fw-bold);
+  color: var(--color-heading);
+}
+
+section[role="body"] code {
+  font-family: var(--ff-code);
+  font-size: var(--fs-code);
+  color: var(--color-code-text);
+  background: var(--color-code-bg);
+  padding: var(--space-code);
+}
+
+section[role="body"] blockquote {
+  margin-top: var(--space-none);
+  margin-bottom: var(--space-paragraph);
+  padding: var(--space-callout);
+  background: var(--color-blockquote-bg);
+  color: var(--color-textSecondary);
+}
+
+section[role="body"] blockquote p {
+  margin-bottom: var(--space-none);
+  color: var(--color-textSecondary);
+  text-indent: var(--space-none);
+}
+
+section[role="body"] table {
+  width: var(--table-width);
+  margin-top: var(--space-table-top);
+  margin-bottom: var(--space-table-bottom);
+  border-collapse: collapse;
+  font-size: var(--table-font);
+  line-height: var(--typography-lineHeight-compact);
+}
+
+section[role="body"] thead {
+  display: table-header-group;
+}
+
+section[role="body"] th {
+  padding: var(--space-table-cell);
+  border: var(--border-table);
+  background: var(--color-table-head);
+  color: var(--color-heading);
+  font-family: var(--ff-heading);
+  font-size: var(--table-font);
+  font-weight: var(--fw-bold);
+  text-align: left;
+  vertical-align: middle;
+}
+
+section[role="body"] td {
+  padding: var(--space-table-cell);
+  border: var(--border-table);
+  font-size: var(--table-font);
+  line-height: var(--typography-lineHeight-compact);
+  text-align: left;
+  vertical-align: top;
+}
+
+section[role="body"] tr {
+  page-break-inside: avoid;
+}
+
+section[role="body"] hr {
+  margin-top: var(--space-divider);
+  margin-bottom: var(--space-divider);
+  border: var(--space-none);
+  border-top: var(--border-divider);
+}
+
+section[role="body"] a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+@page {
+  size: A4;
+  margin: 2.5cm 2.5cm 2.0cm 2.5cm;
+  @bottom-center {
+    content: counter(page);
+    font-family: var(--ff-body);
+    font-size: var(--fs-tiny);
+    color: var(--color-textSecondary);
+  }
+}
+
+@page cover {
+  @bottom-center {
+    content: none;
+  }
+}
+
+section[role="cover"] {
+  page: cover;
+}
+</style>
+</head>
+<body>
+<section role="cover">
+  <p class="cover-category">ESP32 → nRF52 BLE OTA</p>
+  <p class="cover-title">问题方案、优化清单与项目总结</p>
+  <p class="cover-subtitle">ESP32 主机端的云端下载、Flash 存储与 MCUmgr/SMP 无线升级</p>
+  <p class="cover-meta">更新日期：2026-11-18　|　ESP-IDF v6.1、ESP32、NimBLE、LVGL、Zephyr MCUmgr/SMP</p>
+</section>
+<section role="body" data-page-restart="1">
+<h1>ESP32 → nRF52 BLE OTA 项目：问题方案、优化清单与项目总结</h1>
+<blockquote>
+<p>更新日期：2026-11-18</p>
+<p>工程：<code>D:\esp doc\sample_project</code></p>
+<p>环境：ESP-IDF v6.1、ESP32、NimBLE、LVGL 9、Zephyr MCUmgr/SMP 从机</p>
+<p>范围：只提供分析与改进方案，不修改工程源码。文中的分片提速、进度条和完整开关均为待实施方案，不作为已完成成果。</p>
+</blockquote>
+<hr>
+<h2>1. 结论先行</h2>
+<table>
+<thead>
+<tr>
+<th>问题</th>
+<th>直接结论</th>
+<th>推荐处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>开 Wi-Fi 后自动连接 MQTT，如何关闭</td>
+<td>当前 MQTT 在 <code>WIFI_EVENT_STA_CONNECTED</code> 中启动，且客户端句柄只是局部变量，后续无法停止</td>
+<td>保存全局/文件作用域句柄；改到 <code>IP_EVENT_STA_GOT_IP</code> 启动；关闭时先 stop/destroy MQTT，再 disconnect/stop Wi-Fi</td>
+</tr>
+<tr>
+<td>关 Wi-Fi 后 MQTT 持续报错</td>
+<td>仅调用 <code>esp_wifi_stop()</code>，MQTT 任务和自动重连仍在运行</td>
+<td>主动关 Wi-Fi、意外断线两条路径都要管理 MQTT；增加“用户是否希望 Wi-Fi 开启”的状态，禁止关闭后的重连</td>
+</tr>
+<tr>
+<td>关闭蓝牙是否等于关闭扫描</td>
+<td>不是。停扫描只停止发现设备，连接、NimBLE host 和控制器仍可能运行</td>
+<td>普通停用：停扫描 + 断连；完整关闭：再执行 <code>nimble_port_stop()</code> + <code>nimble_port_deinit()</code>，并复位业务状态</td>
+</tr>
+<tr>
+<td>UI 进度与成功提示</td>
+<td>当前开关切到 ON 就直接改文字，并不代表真正连接成功</td>
+<td>用业务事件驱动 UI；HTTP/BLE OTA 用进度条，Wi-Fi/BLE 成功用短时状态提示，共存确认才使用模态弹窗</td>
+</tr>
+<tr>
+<td>Wi-Fi/BLE 共存</td>
+<td>软件共存已经开启，但高吞吐业务同时运行仍会竞争单射频</td>
+<td>当前阶段将 HTTP 下载与 BLE DFU 串行化；开启 BLE 或启动 DFU 前检查 Wi-Fi/HTTP 状态并弹窗确认</td>
+</tr>
+<tr>
+<td>BLE OTA 提速</td>
+<td>当前数据分片固定为 125 B，MTU 配置为 256，但分片不能直接等于 MTU</td>
+<td>先试验 200 B，再按实际 MTU、SMP 头、CBOR 开销和对端缓冲动态确定；随后优化连接间隔、Flash 读取和日志</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>2. 当前实现依据</h2>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>已核对的现状</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wi-Fi/MQTT 启动</td>
+<td>STA 连上 AP 即调用 <code>mqtt_app_start()</code>，尚未等待获取 IP</td>
+<td><code>main/main.c:event_handler()</code></td>
+</tr>
+<tr>
+<td>MQTT 关闭</td>
+<td><code>client</code> 是 <code>mqtt_app_start()</code> 的局部变量，没有 stop/destroy 路径</td>
+<td><code>main/main.c:mqtt_app_start()</code></td>
+</tr>
+<tr>
+<td>Wi-Fi 断线</td>
+<td>使用未维护的 <code>lv_flag.state</code> 判断，断线后调用的是 <code>esp_wifi_start()</code></td>
+<td><code>main/main.c:event_handler()</code></td>
+</tr>
+<tr>
+<td>BLE 关闭</td>
+<td><code>ESP_BLE_CLOSED</code> 分支为空；<code>ble_started</code> 置位后没有复位路径</td>
+<td><code>main/main.c:lvlg_handler()</code></td>
+</tr>
+<tr>
+<td>BLE 自动扫描</td>
+<td>协议栈同步、连接失败、断连后都会重新扫描</td>
+<td><code>components/smp_dfu/bluetooth.c</code></td>
+</tr>
+<tr>
+<td>HTTP 下载</td>
+<td>4 KiB 缓冲流式写入 <code>storage</code>，同步计算 MD5，成功后把包长度写入 NVS</td>
+<td><code>components/http/esp_http.c</code></td>
+</tr>
+<tr>
+<td>HTTP 并发</td>
+<td>每次点击都可创建新任务，尚无 busy/cancel 状态</td>
+<td><code>components/http/esp_http.c:http_start()</code></td>
+</tr>
+<tr>
+<td>SMP 主机</td>
+<td>已实现 SMP 头、CBOR、参数查询、Image Upload/State/Test/Reset、通知解析和应答等待</td>
+<td><code>components/smp_dfu/smp_dfu.c</code></td>
+</tr>
+<tr>
+<td>OTA 分片</td>
+<td><code>UPDATA_BUF_SIZE=125</code>，每个分片读取一次 Flash，并等待一次 SMP 应答</td>
+<td><code>components/smp_dfu/smp_dfu.c</code></td>
+</tr>
+<tr>
+<td>MTU</td>
+<td>首选 ATT MTU 为 256；实际值仍以连接后的协商结果为准</td>
+<td><code>sdkconfig</code>、<code>BLE_GAP_EVENT_MTU</code></td>
+</tr>
+<tr>
+<td>UI 线程</td>
+<td><code>CONFIG_LV_USE_OS=0</code>，主循环调用 <code>lv_timer_handler()</code></td>
+<td><code>sdkconfig</code>、<code>main/main.c:app_main()</code></td>
+</tr>
+<tr>
+<td>软件共存</td>
+<td><code>CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y</code></td>
+<td><code>sdkconfig</code></td>
+</tr>
+<tr>
+<td>Flash 布局</td>
+<td>2 MiB Flash；factory 1600 KiB，storage 384 KiB</td>
+<td><code>partitions.csv</code></td>
+</tr>
+<tr>
+<td>主机固件体积</td>
+<td>当前构建产物 1,528,672 B，约占 1600 KiB app 分区的 93.3%</td>
+<td><code>build/sample_project.bin</code>、<code>partitions.csv</code></td>
+</tr>
+</tbody>
+</table>
+<p class="heading-level-3">需要优先守住的两个边界</p>
+<ol>
+<li><strong>业务状态与 UI 状态必须分开。</strong> 开关被拨动只是用户意图，不能直接显示“连接成功”。</li>
+<li><strong>所有 LVGL 控件操作集中在 UI 主任务。</strong> Wi-Fi、MQTT、HTTP、NimBLE 回调只投递事件，不直接调用 <code>lv_*</code>。</li>
+</ol>
+<hr>
+<h2>3. 五项问题的详细方案</h2>
+<p class="heading-level-3">3.1 Wi-Fi 与 MQTT 的可逆开关</p>
+<p class="heading-level-4">根因</p>
+<ul>
+<li>MQTT 客户端句柄没有保存，无法执行后续生命周期操作。</li>
+<li>MQTT 启动时机早于 <code>GOT_IP</code>，容易在尚未具备网络条件时发起 socket 连接。</li>
+<li>MQTT 默认允许自动重连；只停 Wi-Fi 不会销毁 MQTT 任务。</li>
+<li>当前断线逻辑依赖未维护的 UI 状态，并误用 <code>esp_wifi_start()</code>；已启动状态下的重新关联应使用 <code>esp_wifi_connect()</code>。</li>
+</ul>
+<p class="heading-level-4">推荐状态与职责</p>
+<table>
+<thead>
+<tr>
+<th>状态/变量</th>
+<th>含义</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>s_wifi_user_enabled</code></td>
+<td>用户是否希望 Wi-Fi 保持开启</td>
+<td>区分主动关闭与意外断线，决定是否重连</td>
+</tr>
+<tr>
+<td><code>s_wifi_state</code></td>
+<td>OFF / STARTING / CONNECTING / GOT_IP</td>
+<td>防止重复 start/connect，驱动 UI</td>
+</tr>
+<tr>
+<td><code>s_mqtt_client</code></td>
+<td>持久保存 MQTT 客户端句柄</td>
+<td>支持幂等 start、stop、destroy</td>
+</tr>
+<tr>
+<td><code>s_mqtt_state</code></td>
+<td>STOPPED / CONNECTING / CONNECTED</td>
+<td>防止重复创建客户端，独立显示 MQTT 状态</td>
+</tr>
+</tbody>
+</table>
+<p class="heading-level-4">启动链路</p>
+<ol>
+<li>用户打开 Wi-Fi，设置 <code>s_wifi_user_enabled=true</code>。</li>
+<li>已初始化但未启动时调用 <code>esp_wifi_start()</code>；不要在每次开启时重复完整 init。</li>
+<li><code>WIFI_EVENT_STA_START</code>：调用 <code>esp_wifi_connect()</code>。</li>
+<li><code>WIFI_EVENT_STA_CONNECTED</code>：只表示关联 AP 成功，UI 显示“正在获取 IP”。</li>
+<li><code>IP_EVENT_STA_GOT_IP</code>：显示“Wi-Fi 已连接”，再幂等创建并启动 MQTT。</li>
+<li><code>MQTT_EVENT_CONNECTED</code>：单独显示“MQTT 已连接”。</li>
+</ol>
+<p class="heading-level-4">用户主动关闭顺序</p>
+<p><strong>停止 HTTP 新业务或确认其已退出 → stop/destroy MQTT → 清空 MQTT 句柄 → <code>esp_wifi_disconnect()</code> → <code>esp_wifi_stop()</code> → 状态归 OFF。</strong></p>
+<ul>
+<li>如果 HTTP 正在下载，首版最简单可靠的做法是提示“下载中，暂不能关闭 Wi-Fi”；后续再实现协作式取消。</li>
+<li><code>esp_mqtt_client_stop()</code> 会等待 MQTT 内部任务退出，不能在 MQTT 自身事件回调中调用。当前 IDF 组件源码也明确拒绝这种调用。可由 UI 控制路径或独立控制任务执行。</li>
+<li>检查 stop/destroy 返回值；销毁成功后再将句柄置空。</li>
+<li>如需“保留 Wi-Fi、只关闭 MQTT”，复用同一 MQTT stop/destroy 函数即可，可增加独立 MQTT 开关，但不是首版必需项。</li>
+</ul>
+<p class="heading-level-4">意外断线</p>
+<ul>
+<li>先停止或销毁失去网络条件的 MQTT 客户端，避免无 IP 时持续报错。</li>
+<li>只有 <code>s_wifi_user_enabled=true</code> 时才用 <code>esp_wifi_connect()</code> 做退避重连，例如 2、5、10、30 秒，设置最大间隔而非高频刷屏。</li>
+<li>若希望自行管理全部重连，可设置 <code>network.disable_auto_reconnect=true</code>；若保留 MQTT 自动重连，也必须在用户关闭及 Wi-Fi 断线路径主动停止客户端。</li>
+</ul>
+<p class="heading-level-4">验收</p>
+<ul>
+<li>Wi-Fi 连续开关 20 次，MQTT 不重复创建，无错误刷屏，无持续 heap 下降。</li>
+<li>关 Wi-Fi 后 MQTT 任务退出；重新获取 IP 后只建立一个 MQTT 连接。</li>
+<li>路由器掉电、AP 密码错误、获取 IP 失败时，UI 最终能回到失败/可重试状态。</li>
+</ul>
+<p class="heading-level-3">3.2 蓝牙关闭：区分“停止业务”和“释放协议栈”</p>
+<table>
+<thead>
+<tr>
+<th>级别</th>
+<th>适用目的</th>
+<th>操作</th>
+<th>关闭后的状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1 停止扫描</td>
+<td>暂时不搜索新设备</td>
+<td><code>ble_gap_disc_cancel()</code></td>
+<td>已有连接和协议栈仍运行</td>
+</tr>
+<tr>
+<td>L2 停止 BLE 会话</td>
+<td>停止扫描并断开当前设备</td>
+<td>L1 + <code>ble_gap_terminate()</code>；正在连接时还需取消连接</td>
+<td>可保留协议栈，之后较快恢复扫描</td>
+</tr>
+<tr>
+<td>L3 完整关闭</td>
+<td>UI 的“蓝牙关闭”或释放资源</td>
+<td>L2 + <code>nimble_port_stop()</code> + <code>nimble_port_deinit()</code></td>
+<td>host 任务退出，host/controller 反初始化</td>
+</tr>
+</tbody>
+</table>
+<p><strong>建议最终让 UI 的 BLE OFF 对应 L3；首次改造可先验证 L1+L2，再补 L3。</strong></p>
+<p class="heading-level-4">完整关闭顺序</p>
+<ol>
+<li>设置 <code>s_ble_user_enabled=false</code>、<code>s_ble_closing=true</code>，禁止任何回调重新扫描。</li>
+<li>如果 DFU 正在运行，先通知 SMP 任务退出并等待其清理；不要在它仍使用 <code>peer_handle</code> 时释放协议栈。</li>
+<li>停止扫描；有连接时主动断连，并等待 <code>BLE_GAP_EVENT_DISCONNECT</code> 完成 peer 清理。</li>
+<li>在 UI/控制任务中调用 <code>nimble_port_stop()</code>，不要在 NimBLE host 任务或 GAP 回调中调用，否则会等待自身退出。</li>
+<li>stop 成功后调用 <code>nimble_port_deinit()</code>。当前 IDF v6.1 的实现会进一步 disable/deinit 控制器，无需重复手动调用。</li>
+<li>清空 <code>peer_handle</code>、连接状态、DFU 任务状态、等待应答状态和 <code>ble_started</code>，使下一次开启可以重新初始化。</li>
+</ol>
+<p class="heading-level-4">当前代码必须同时处理的一点</p>
+<p><code>BLE_GAP_EVENT_DISCONNECT</code> 目前无条件调用 <code>blecent_scan()</code>。因此即使添加断连操作，关闭后仍会再次扫描。<code>blecent_on_sync()</code>、连接失败和断连三个入口都应检查 <code>s_ble_user_enabled/s_ble_closing</code>。</p>
+<p>IDF v6.1 官方 <code>blecent</code> 示例已经提供 init/deinit 循环，因此完整关闭和再次开启是可实施路径；但本工程还要自行保证 peer 列表、SMP 任务和回调状态已经清理。</p>
+<p><strong>不要</strong>在需要再次开启 BLE 的产品中调用 <code>esp_bt_controller_mem_release(ESP_BT_MODE_BLE)</code>；该内存释放不可逆，会与后续重新启用冲突。</p>
+<p class="heading-level-4">验收</p>
+<ul>
+<li>扫描中关闭、连接中关闭、已连接关闭、DFU 中请求关闭四条路径都有确定结果。</li>
+<li>BLE 连续开关 20 次，无重复 host 任务、无自动扫描复活、无 heap 持续下降。</li>
+<li>再次开启后能重新发现 SMP 服务、订阅通知并启动 DFU。</li>
+</ul>
+<p class="heading-level-3">3.3 UI：两个进度条与连接成功提示</p>
+<p class="heading-level-4">推荐界面</p>
+<table>
+<thead>
+<tr>
+<th>页面</th>
+<th>控件</th>
+<th>状态展示</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wi-Fi 页</td>
+<td>Wi-Fi 开关、状态标签、可选 MQTT 小状态</td>
+<td>关闭 / 正在连接 / 已获取 IP / MQTT 已连接 / 失败</td>
+</tr>
+<tr>
+<td>HTTP 页</td>
+<td>开始/取消按钮、进度条、状态文字</td>
+<td>查询任务 / 下载百分比 / 校验中 / 下载完成 / 错误原因</td>
+</tr>
+<tr>
+<td>BLE 页</td>
+<td>BLE 开关、连接状态、DFU 按钮、OTA 进度条</td>
+<td>扫描中 / 已连接 / 服务就绪 / 上传百分比 / 镜像确认 / 完成</td>
+</tr>
+</tbody>
+</table>
+<p>小屏上建议：成功提示使用 1～2 秒短时 toast 或状态标签，只有“关闭 Wi-Fi 以进行 BLE OTA”使用模态 <code>lv_msgbox</code>，减少按键焦点管理和内存开销。</p>
+<p class="heading-level-4">业务到 UI 的事件</p>
+<table>
+<thead>
+<tr>
+<th>UI 事件</th>
+<th>正确触发点</th>
+<th>UI 行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wi-Fi 连接中</td>
+<td>用户开启、<code>STA_START</code>、重新连接</td>
+<td>显示连接中，不提前显示成功</td>
+</tr>
+<tr>
+<td>Wi-Fi 已连接</td>
+<td><code>IP_EVENT_STA_GOT_IP</code></td>
+<td>成功提示，可显示 IP</td>
+</tr>
+<tr>
+<td>Wi-Fi 断开/失败</td>
+<td><code>STA_DISCONNECTED</code> 或启动失败</td>
+<td>显示原因/重试状态</td>
+</tr>
+<tr>
+<td>MQTT 已连接</td>
+<td><code>MQTT_EVENT_CONNECTED</code></td>
+<td>仅更新 MQTT 状态</td>
+</tr>
+<tr>
+<td>BLE 已连接</td>
+<td><code>BLE_GAP_EVENT_CONNECT</code> 且 status=0</td>
+<td>显示 BLE 连接成功</td>
+</tr>
+<tr>
+<td>BLE 服务就绪</td>
+<td>SMP 服务发现成功；CCCD 可单独确认</td>
+<td>允许 DFU 按钮，避免“刚连接就推包”</td>
+</tr>
+<tr>
+<td>HTTP 进度</td>
+<td>下载循环中的 <code>off/size</code></td>
+<td>更新 HTTP 进度条</td>
+</tr>
+<tr>
+<td>HTTP 完成</td>
+<td>长度完整且 MD5 校验通过</td>
+<td>进度 100%，显示升级包可用</td>
+</tr>
+<tr>
+<td>BLE OTA 进度</td>
+<td>对端确认的上传偏移 <code>off</code></td>
+<td>更新 OTA 进度条</td>
+</tr>
+<tr>
+<td>BLE OTA 完成</td>
+<td>最后分片确认、镜像状态/后续流程成功</td>
+<td>区分“传输完成”和“设备升级完成”</td>
+</tr>
+</tbody>
+</table>
+<p class="heading-level-4">实现约束</p>
+<ul>
+<li>使用 FreeRTOS 队列传递“事件类型 + 状态 + 已确认字节数 + 总字节数”，主循环先消费事件，再执行 <code>lv_timer_handler()</code>。</li>
+<li>进度事件限流：百分比变化时更新，或至少间隔 100 ms；队列满时可丢弃中间进度，但不能丢连接失败、完成等关键状态。</li>
+<li>HTTP 字节收完后先进入“校验中”，MD5 通过才显示成功。</li>
+<li>OTA 进度最好使用对端应答中的已确认偏移，而不是本地刚写入发送缓冲的偏移。</li>
+<li>进度条范围固定 0～100，OTA 期间关闭动画；弹窗按钮要加入当前按键 group，关闭弹窗后恢复原焦点。</li>
+<li>100% 仅表示当前阶段完成；SMP 传输完成、镜像标记成功、从机重启后运行新固件应是不同状态。</li>
+</ul>
+<p class="heading-level-3">3.4 Wi-Fi 与 BLE 共存</p>
+<p>ESP32 的 Wi-Fi 和 BLE 共用 2.4 GHz 射频，当前软件共存已开启。弹窗关闭 Wi-Fi 是为了在高吞吐 DFU 期间减少竞争，并不表示二者完全不能同时工作。</p>
+<p class="heading-level-4">当前阶段推荐：严格串行化</p>
+<ol>
+<li>用户开启 BLE 或点击开始 DFU。</li>
+<li>读取独立的 <code>s_wifi_state</code> 和 <code>s_http_busy</code>，不要只看 UI 文字，也不要仅用 <code>esp_wifi_sta_get_ap_info()</code> 推断 Wi-Fi 是否已开启。</li>
+<li>如果 HTTP 正在下载，首版直接提示“下载完成后才能开启 BLE DFU”，不强制杀 HTTP 任务。</li>
+<li>如果 Wi-Fi 已开启，弹窗提示：“BLE OTA 期间将暂停云端连接，是否关闭 Wi-Fi？”</li>
+<li>用户取消：保持原状态，不启动 BLE/DFU。</li>
+<li>用户确认：停止/等待 HTTP → 停 MQTT → 停 Wi-Fi → 同步 Wi-Fi 开关与标签 → 启动 BLE。</li>
+<li>DFU 结束或失败后，可询问是否恢复 Wi-Fi；恢复后仍按 GOT_IP 再启动 MQTT。</li>
+</ol>
+<p>后续若希望保留“Wi-Fi + MQTT 在线，同时 BLE 扫描/连接”的能力，可把弹窗时机从“开启 BLE”推迟到“开始 DFU”，体验更好但状态管理更复杂。</p>
+<p><code>esp_coex_preference_set()</code> 可作为后续调优手段，但不能替代业务串行化；每次修改前后应记录 OTA 时间、重试/断连次数和 MQTT 在线情况。</p>
+<p class="heading-level-3">3.5 BLE OTA 提速</p>
+<p class="heading-level-4">分片不能直接等于 MTU</p>
+<p>一次 Write Without Response 的 ATT 数据上限是 <code>MTU - 3</code>，其中还要放入：</p>
+<ul>
+<li>8 B SMP 头；</li>
+<li>CBOR map、键名、<code>data/len/off</code> 字段及字节串头；</li>
+<li>真正的固件数据分片。</li>
+</ul>
+<p>因此应满足：</p>
+<p><strong>8 + CBOR 实际编码长度 ≤ 协商后的 ATT MTU - 3，并同时满足本地缓冲与对端 MCUmgr 缓冲限制。</strong></p>
+<p>当前 <code>sdkconfig</code> 的首选 MTU 是 256，对应 ATT Write 值上限 253 B，但实际必须使用 <code>ble_att_mtu(conn_handle)</code> 的协商结果。现有发送前检查也应以 <code>MTU-3</code> 为边界，而不是直接拿整帧长度与 MTU 比较。</p>
+<p class="heading-level-4">推荐第一步：200 B 保守分片</p>
+<ul>
+<li>将本地分片与 Flash 缓冲同步从 125 B 提升到 200 B，先保留约 20～25 B 协议余量。</li>
+<li>200 B 不是理论极限；稳定后再逐档测试 208/216/220 B，并记录真实编码后的帧长，不建议一开始顶满。</li>
+<li>当前 <code>smp_data_t.payload[256]</code> 对 MTU=256 的场景基本够用；若以后支持更大 MTU，要同时检查 <code>payload_len</code> 的位宽和缓冲边界。</li>
+<li>对端 <code>buf_size</code> 是重要约束，但不应未经验证就把它直接等同于固件数据分片长度；用实际 SMP/CBOR 帧长共同判定。</li>
+</ul>
+<p>以 <strong>198,884 B</strong> 升级包做纯算术估算：</p>
+<table>
+<thead>
+<tr>
+<th>数据分片</th>
+<th>包数（向上取整）</th>
+<th>相对变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>125 B</td>
+<td>1,592 包</td>
+<td>基线</td>
+</tr>
+<tr>
+<td>200 B</td>
+<td>995 包</td>
+<td>包数减少 37.5%</td>
+</tr>
+</tbody>
+</table>
+<p>这只是包数估算，<strong>不是实测提速 37.5%</strong>；当前协议每包等待一次应答，总时间还受连接间隔、从机 Flash 写入和重试影响。</p>
+<p class="heading-level-4">后续提速顺序</p>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>优化项</th>
+<th>做法</th>
+<th>验证重点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>分片 125→200 B</td>
+<td>每次只改一个变量，打印实际 MTU、chunk、CBOR 长度和总帧长</td>
+<td>首包、中间包、尾包都成功；从机镜像校验通过</td>
+</tr>
+<tr>
+<td>2</td>
+<td>协商连接参数</td>
+<td>连接稳定后请求较短连接间隔，先试约 15 ms，再评估 7.5～15 ms；处理 <code>BLE_GAP_EVENT_CONN_UPDATE</code></td>
+<td>对端可能拒绝或选择其他值；以实际更新结果为准</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Flash 预读</td>
+<td>用约 4 KiB RAM 缓冲一次读取多个分片，再从 RAM 切片</td>
+<td>与 RAM 余量权衡；比较读取耗时和总吞吐</td>
+</tr>
+<tr>
+<td>4</td>
+<td>降低逐包日志</td>
+<td>OTA 期间关闭 TX/RX/逐包 DEBUG，保留每秒或每 10% 的聚合日志</td>
+<td>排除 115200 串口输出阻塞；失败时仍能定位</td>
+</tr>
+<tr>
+<td>5</td>
+<td>检查 DLE/LL 分片</td>
+<td>确认实际链路数据长度，避免大包被拆成过多链路层 PDU</td>
+<td>通过日志或抓包验证，不只看 MTU 配置</td>
+</tr>
+<tr>
+<td>6</td>
+<td>多包流水线（远期）</td>
+<td>允许有限多个未确认请求，按 seq/off 管理窗口</td>
+<td>当前实现只有单个等待 seq；需重构应答跟踪并评估对端缓冲，风险最高</td>
+</tr>
+</tbody>
+</table>
+<p>不建议当前阶段追求多包流水线。先完成“200 B + 合理连接间隔 + 预读 + 日志限流”，通常更容易定位收益且对现有协议流程影响较小。</p>
+<p class="heading-level-4">测速方法</p>
+<ul>
+<li>固定同一固件包、同一 nRF52 固件、相近 RSSI、相同供电与日志级别。</li>
+<li>每项至少测 5 次，记录总时长、平均吞吐、重试/断连次数和最终镜像校验结果。</li>
+<li>分开记录：HTTP 下载时间、Flash 读取时间、BLE 上传时间、镜像确认与重启时间。</li>
+<li>优化验收同时要求“更快”和“可重复成功”，不能只用包数推算结论。</li>
+</ul>
+<hr>
+<h2>4. 其他优化方向表</h2>
+<table>
+<thead>
+<tr>
+<th>优先级</th>
+<th>方向</th>
+<th>当前风险/机会</th>
+<th>建议</th>
+<th>预期收益</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0</td>
+<td>HTTP 任务互斥</td>
+<td>重复点击会创建多个下载任务，可能同时擦写同一分区</td>
+<td>增加 busy 状态，任务退出统一清除；下载中禁止重复开始</td>
+<td>避免 Flash 损坏和状态错乱</td>
+</tr>
+<tr>
+<td>P0</td>
+<td>DFU 异常退出清理</td>
+<td>超时/无进展路径可能直接删除任务，句柄和等待状态不一定复位</td>
+<td>统一走 cleanup：停止等待、清句柄、清偏移、上报失败</td>
+<td>支持失败后重试和 BLE 重开</td>
+</tr>
+<tr>
+<td>P0</td>
+<td>断连处理</td>
+<td>DFU 任务可能继续持有失效 peer</td>
+<td>断连事件通知 DFU 取消，等待任务退出后再清理 peer/协议栈</td>
+<td>防止悬空指针和卡死</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>Flash 错误处理</td>
+<td>多处 <code>ESP_ERROR_CHECK()</code> 会把可恢复 I/O 错误变成 abort</td>
+<td>检查返回值；失败时作废包、释放资源并上报 UI</td>
+<td>提升弱网/硬件异常下的可恢复性</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>HTTP 协作式取消</td>
+<td>直接关闭 Wi-Fi 或删除任务会遗留 socket/Flash 状态</td>
+<td>由任务自身检查 cancel 标志并走统一 cleanup，禁止强制删任务</td>
+<td>支持安全取消与模式切换</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>升级包元数据</td>
+<td>当前已持久化 size，但缺少完整的 tid/md5/valid 生命周期</td>
+<td>NVS 保存 <code>{tid,size,md5,valid}</code>；MD5 通过后才置 valid，新任务/下载开始即失效</td>
+<td>防止旧包、半包、错包被推送</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>DFU 前复检</td>
+<td>重启后只凭 size 不能证明存储内容仍完整</td>
+<td>可选：推送前流式重读 storage 并复核 MD5</td>
+<td>提高端到端完整性保障</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>NVS 初始化职责</td>
+<td>BLE 初始化遇 NVS 异常会擦除整个 NVS，可能连带删除包信息/绑定等数据</td>
+<td>NVS 恢复集中到一个启动模块，BLE 不自行全擦</td>
+<td>避免无关数据被清除</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>状态机解耦</td>
+<td>UI、Wi-Fi、MQTT、BLE 事件相互直接调用，后续容易形成竞态</td>
+<td>控制命令与 UI 通知分离，所有启动/关闭操作幂等</td>
+<td>提高可维护性与可测试性</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>凭据与 Token</td>
+<td>Wi-Fi、OneNET 参数和固定 Token 在源码中，Token 会过期</td>
+<td>配置与代码分离；使用安全配网/NVS；基于 SNTP 时间动态生成 Token</td>
+<td>避免到期失效和凭据泄漏</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>传输安全</td>
+<td>当前 MQTT/HTTP 使用明文链路</td>
+<td>产品化时改 MQTTS/HTTPS、校验证书，并重新评估 Flash/RAM</td>
+<td>防窃听、篡改和伪造升级包</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>主机自身 A/B OTA</td>
+<td>当前只有 factory 分区，ESP32 自身不能安全回滚升级</td>
+<td>换用更大 Flash 后设计双 app + otadata + 确认/回滚</td>
+<td>提升主机可维护性</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>构建体积</td>
+<td>当前 app 分区占用约 93.3%，新增 UI/TLS 空间受限</td>
+<td>release 使用 size 优化、裁剪未用组件和日志；每次构建跟踪 map</td>
+<td>为功能和安全能力留余量</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>可观测性</td>
+<td>目前主要靠分散日志，难以量化性能</td>
+<td>统一错误码、阶段时间戳、进度和 heap 最小值统计</td>
+<td>缩短定位时间，形成可量化成果</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>自动化回归</td>
+<td>开关、断线、尾包、MD5 错误等场景靠手测容易遗漏</td>
+<td>固化测试清单；协议编解码可做主机侧单元测试</td>
+<td>降低后续修改引入回归的概率</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>5. 建议实施顺序与验收</h2>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>内容</th>
+<th>完成判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第 1 步：生命周期</td>
+<td>MQTT 句柄、Wi-Fi 状态机、BLE 停扫描/断连/完整 deinit</td>
+<td>反复开关各 20 次，无刷屏、死锁、重复任务和明显内存泄漏</td>
+</tr>
+<tr>
+<td>第 2 步：业务互斥</td>
+<td>HTTP busy、DFU cancel/cleanup、Wi-Fi/BLE 弹窗串行流程</td>
+<td>下载与 DFU 不会同时写/读冲突，取消和失败可恢复</td>
+</tr>
+<tr>
+<td>第 3 步：UI 反馈</td>
+<td>事件队列、HTTP/OTA 进度条、真实连接成功提示</td>
+<td>UI 不卡；进度跟随确认字节；失败/完成状态准确</td>
+</tr>
+<tr>
+<td>第 4 步：OTA 性能</td>
+<td>200 B 分片 → 连接参数 → Flash 预读 → 日志限流</td>
+<td>同一包多轮测试全部通过，记录真实时长和吞吐提升</td>
+</tr>
+<tr>
+<td>第 5 步：产品化</td>
+<td>元数据 valid、动态 Token、TLS、主机 A/B、自动化测试</td>
+<td>断电/弱网/错包可恢复，安全与长期维护能力完善</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>6. 开发过程复盘</h2>
+<p class="heading-level-3">6.1 系统链路</p>
+<p><strong>OneNET 云端 → ESP32 Wi-Fi/MQTT/HTTP → storage 分区 → NimBLE Central → SMP/CBOR → nRF52 Zephyr MCUmgr → 镜像状态设置与重启。</strong></p>
+<p>ESP32 不是仅做数据透传，而是同时承担云端升级任务获取、固件本地存储、BLE 中心设备和 SMP 主机协议处理；nRF52 作为从机运行 Zephyr MCUmgr/SMP 服务端，接收镜像并执行后续升级流程。</p>
+<p class="heading-level-3">6.2 可按以下主线总结开发过程</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>主要工作</th>
+<th>形成的能力</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. 架构与协议拆解</td>
+<td>明确 ESP32 主机、nRF52 从机及 OneNET 的职责，确定“先下载落盘，再通过 BLE SMP 推送”的两段式链路</td>
+<td>避免把 ESP32 本机 OTA 与从机 BLE OTA 混为一体</td>
+</tr>
+<tr>
+<td>2. 云端通信</td>
+<td>完成 Wi-Fi STA、MQTT 接入及 fuse-ota HTTP 的版本上报、任务查询、动态 tid 下载</td>
+<td>能从云端取得目标版本、包长、MD5 和实际固件</td>
+</tr>
+<tr>
+<td>3. 本地存储</td>
+<td>在 2 MiB Flash 上划分 app/storage；4 KiB 缓冲流式写入，边下载边计算 MD5；用 NVS 保存有效包长度</td>
+<td>整包不驻留 RAM，下载失败不会留下“看似可用”的长度记录</td>
+</tr>
+<tr>
+<td>4. BLE 主机链路</td>
+<td>实现目标 SMP UUID 广播过滤、扫描连接、MTU 协商、GATT 服务发现、CCCD 订阅和 Notification 接收</td>
+<td>ESP32 能发现并操作 nRF52 的 SMP 特征</td>
+</tr>
+<tr>
+<td>5. SMP 主机协议</td>
+<td>自主封装 SMP 头，使用 zcbor 编解码，完成 MCUmgr 参数查询、Image Upload、Image State、状态设置与 Reset；用信号量同步请求—应答</td>
+<td>打通 Flash 分片读取、BLE 写入、应答解析、Seq/Offset 对齐的完整上传流程</td>
+</tr>
+<tr>
+<td>6. UI 与系统联调</td>
+<td>使用 LVGL Tabview、Switch 和按键 group 组织 Wi-Fi/HTTP/BLE 页面，联调云端、存储和 BLE 任务</td>
+<td>形成可操作、可演示的端到端系统</td>
+</tr>
+<tr>
+<td>7. 当前收尾</td>
+<td>补齐可逆开关、真实状态反馈、业务互斥与 OTA 性能优化</td>
+<td>从“功能跑通”提升到“可重复使用、可量化验证”</td>
+</tr>
+</tbody>
+</table>
+<p class="heading-level-3">6.3 关键技术难点</p>
+<ol>
+<li><strong>主机侧 SMP 协议适配</strong>：不仅要按大端封装 8 B SMP 头，还要保证 CBOR 字段、group/id/seq、应答匹配和上传偏移一致；<code>len</code> 表示 CBOR 体长度而非整帧长度。</li>
+<li><strong>两段式升级的数据一致性</strong>：HTTP 下载成功不代表可直接推包，必须同时满足接收长度与 MD5；下载开始、失败和校验通过都要有明确的有效状态。</li>
+<li><strong>受限资源下的功能集成</strong>：2 MiB Flash 同时容纳 ESP32 应用与从机升级包，需要重新规划分区，并持续控制应用体积和运行时 RAM。</li>
+<li><strong>多异步事件协同</strong>：Wi-Fi 事件、MQTT 回调、NimBLE 回调、HTTP/DFU 任务和 LVGL 主循环运行在不同上下文，最终需要用状态机和 UI 事件队列统一生命周期。</li>
+<li><strong>吞吐与可靠性平衡</strong>：增大分片、缩短连接间隔能减少等待，但必须同时满足 MTU、CBOR 开销、对端缓冲和 Flash 写入能力，不能只追求单包大小。</li>
+</ol>
+<hr>
+<h2>7. 简历项目经历</h2>
+<p class="heading-level-3">7.1 完整版</p>
+<p><strong>基于 ESP32 与 nRF52 的云端协同 BLE OTA 升级系统｜ESP32 主机端开发</strong></p>
+<p><strong>项目时间：</strong> 按实际填写</p>
+<p><strong>技术栈：</strong> ESP-IDF、FreeRTOS、NimBLE、Zephyr MCUmgr/SMP、CBOR/zcbor、MQTT、HTTP、OneNET、LVGL、Flash/NVS</p>
+<p><strong>项目描述：</strong></p>
+<p>面向 nRF52 从机的远程固件升级需求，设计以 ESP32 为主机的两段式 OTA 链路：ESP32 先从 OneNET 获取并校验固件，再通过 BLE 将 Flash 中的镜像按 SMP 协议推送至 Zephyr 从机，实现“云端任务下发—本地可靠存储—无线固件升级”的端到端流程。</p>
+<p><strong>主要职责与成果：</strong></p>
+<ul>
+<li><strong>自主实现 SMP 主机侧协议：</strong> 完成 8 B SMP 帧头封装、CBOR 编解码、MCUmgr 参数查询、Image Upload 分片上传、Image State 查询、镜像状态设置及 Reset 流程；基于 Notification、信号量、Seq 和 Offset 实现请求—应答同步与传输进度对齐。</li>
+<li><strong>实现 BLE Central 完整数据通路：</strong> 基于 NimBLE 完成目标服务广播过滤、扫描连接、ATT MTU 协商、GATT 服务发现、CCCD 订阅及 Write Without Response/Notification 双向通信，对接 nRF52 Zephyr MCUmgr 服务。</li>
+<li><strong>对接 OneNET 云端升级链路：</strong> 完成 Wi-Fi STA、MQTT 物模型主题接入及 fuse-ota HTTP 版本上报、任务查询和动态任务 ID 下载，处理 HTTP 状态码与平台 OTA 错误头。</li>
+<li><strong>设计受限 Flash 下的固件存储方案：</strong> 在 2 MiB Flash 中规划 1600 KiB 应用与 384 KiB 升级包分区；使用 4 KiB 缓冲流式下载并同步计算 MD5，避免整包驻留 RAM；通过 NVS 持久化有效包长度，降低半包被误推送的风险。</li>
+<li><strong>完成系统交互与集成：</strong> 使用 LVGL 构建三页式按键控制界面，集成 Wi-Fi、HTTP、BLE 和 DFU 操作；完成约 194 KiB 固件包从云端下载、Flash 落盘、读取到 BLE SMP 传输的端到端联调。</li>
+</ul>
+<p class="heading-level-3">7.2 一页简历精简版</p>
+<p><strong>ESP32 → nRF52 云端协同 BLE OTA 系统</strong></p>
+<p><em>ESP-IDF / FreeRTOS / NimBLE / SMP / CBOR / MQTT / HTTP / LVGL</em></p>
+<ul>
+<li>自主实现 MCUmgr SMP 主机协议，完成 CBOR 编解码、固件分片上传、应答 Seq/Offset 对齐、镜像状态设置与重启，打通 ESP32 至 Zephyr nRF52 的 BLE OTA 链路。</li>
+<li>对接 OneNET MQTT 与 fuse-ota HTTP 接口，实现升级任务查询和固件下载；采用 4 KiB 缓冲流式写入 Flash、MD5 校验及 NVS 包长持久化，兼顾 2 MiB Flash 资源限制与升级包完整性。</li>
+<li>基于 NimBLE 完成扫描连接、MTU 协商、服务发现和通知订阅，并使用 LVGL 实现 Wi-Fi/HTTP/BLE 控制界面，完成约 194 KiB 固件包的端到端升级演示。</li>
+</ul>
+<p class="heading-level-3">7.3 后续完成优化后可补充的量化句</p>
+<blockquote>
+<p>仅在代码落地并完成实测后使用：将 SMP 数据分片由 125 B 提升至 200 B，在相同 198,884 B 固件下理论包数由 1,592 降至 995（减少 37.5%）；结合连接参数与 Flash 预读优化，将端到端 BLE 上传时间由 <strong>实测值 A</strong> 降至 <strong>实测值 B</strong>，多轮升级成功率达到 <strong>实测值 C</strong>。</p>
+</blockquote>
+<p class="heading-level-3">7.4 面试展开时的准确表述</p>
+<ul>
+<li><strong>SMP 与 MCUmgr：</strong> SMP 是 MCUmgr 使用的管理消息协议，CBOR 负责载荷编码，BLE GATT 是本项目的承载通道。</li>
+<li><strong>为什么不用 <code>esp_https_ota</code>：</strong> 该组件面向 ESP32 本机 app 分区升级；本项目需要把云端固件写入数据分区，再由 ESP32 主动通过 SMP 推给另一颗芯片。</li>
+<li><strong>为什么使用 Write Without Response：</strong> 减少 ATT 层逐写应答开销；业务可靠性由 SMP 应答、Seq/Offset、超时和镜像校验流程保障。</li>
+<li><strong>为什么先下载再推送：</strong> 将云端传输和 BLE 传输解耦，便于独立校验固件、定位故障，也避免 BLE 从机直接依赖云端连接。</li>
+<li><strong>当前哪些仍是优化项：</strong> 完整生命周期开关、UI 进度反馈、Wi-Fi/BLE 高吞吐业务串行化及 200 B 分片提速；不要把规划值写成已实测成果。</li>
+</ul>
+<hr>
+<p><em>本文依据当前源码、配置和构建产物整理；未修改任何工程源码。</em></p>
+</section>
+</body>
+</html>

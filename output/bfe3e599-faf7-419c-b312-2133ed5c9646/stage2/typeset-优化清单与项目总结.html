@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="docx-page-size" content="A4">
+<title>ESP32 → nRF52 BLE OTA 项目：问题方案、优化清单与项目总结</title>
+<style>
+:root {
+  --typography-fontFamily-heading: 微软雅黑, Microsoft YaHei, PingFang SC;
+  --typography-fontFamily-body: 微软雅黑, Microsoft YaHei, PingFang SC;
+  --typography-fontFamily-bodyLatin: Calibri, Helvetica Neue, sans-serif;
+  --typography-fontFamily-data: DIN Next, Arial, sans-serif;
+  --typography-fontFamily-code: Consolas, Source Code Pro, monospace;
+  --typography-fontSize-title: 28pt;
+  --typography-fontSize-subtitle: 18pt;
+  --typography-fontSize-h1: 20pt;
+  --typography-fontSize-coverTitle: 22pt;
+  --typography-fontSize-coverCategory: 14pt;
+  --typography-fontSize-sectionHeader: 13pt;
+  --typography-fontSize-h2: 15pt;
+  --typography-fontSize-h3: 13pt;
+  --typography-fontSize-body: 12pt;
+  --typography-fontSize-small: 9pt;
+  --typography-fontSize-tiny: 8pt;
+  --typography-fontSize-caption: 9pt;
+  --typography-fontSize-dataLabel: 10pt;
+  --typography-lineHeight-title: 1.3;
+  --typography-lineHeight-body: 1.6;
+  --typography-lineHeight-compact: 1.2;
+  --typography-fontWeight-heading: 600;
+  --typography-fontWeight-body: 400;
+  --typography-fontWeight-emphasis: 500;
+  --color-primary: #1565C0;
+  --color-secondary: #0288D1;
+  --color-accent: #00897B;
+  --color-text: #212121;
+  --color-textSecondary: #616161;
+  --color-heading: #1A237E;
+  --color-divider: #E0E0E0;
+  --color-background: #FFFFFF;
+  --color-surface: #F5F7FA;
+  --color-dataViz-series1: #1565C0;
+  --color-dataViz-series2: #00897B;
+  --color-dataViz-series3: #F9A825;
+  --color-dataViz-series4: #E53935;
+  --color-dataViz-series5: #7B1FA2;
+  --color-dataViz-series6: #0288D1;
+  --spacing-paragraph: 0.75em;
+  --spacing-paragraphAfter: 0.75em;
+  --spacing-indent: 0em;
+  --spacing-sectionGap: 2.5em;
+  --spacing-cardPadding: 1.5em;
+  --layout-marginTop: 2.5cm;
+  --layout-marginBottom: 2.0cm;
+  --layout-marginLeft: 2.5cm;
+  --layout-marginRight: 2.5cm;
+  --layout-pageSize: A4;
+  --layout-maxContentWidth: 160mm;
+  --fs-h1: var(--typography-fontSize-h1);
+  --fs-h2: var(--typography-fontSize-h2);
+  --fs-h3: var(--typography-fontSize-h3);
+  --fs-h4: var(--typography-fontSize-body);
+  --fs-body: var(--typography-fontSize-body);
+  --fs-small: var(--typography-fontSize-small);
+  --fs-tiny: var(--typography-fontSize-tiny);
+  --fs-cover-title: var(--typography-fontSize-title);
+  --fs-cover-subtitle: var(--typography-fontSize-subtitle);
+  --fs-cover-category: var(--typography-fontSize-coverCategory);
+  --fs-code: var(--typography-fontSize-small);
+  --ff-heading: var(--typography-fontFamily-heading);
+  --ff-body: var(--typography-fontFamily-body);
+  --ff-code: var(--typography-fontFamily-code);
+  --lh-body: var(--typography-lineHeight-body);
+  --lh-heading: var(--typography-lineHeight-title);
+  --fw-bold: var(--typography-fontWeight-heading);
+  --fw-normal: var(--typography-fontWeight-body);
+  --page-content-width: var(--layout-maxContentWidth);
+  --space-none: 0;
+  --space-h1-top: 0;
+  --space-h1-bottom: 1.0em;
+  --space-h2-top: 1.8em;
+  --space-h2-bottom: 0.7em;
+  --space-h3-top: 1.3em;
+  --space-h3-bottom: 0.5em;
+  --space-h4-top: 1.0em;
+  --space-h4-bottom: 0.45em;
+  --space-paragraph: var(--spacing-paragraphAfter);
+  --space-list-item: 0.35em;
+  --space-table-cell: 4pt 6pt;
+  --space-code: 1pt 3pt;
+  --space-callout: 7pt 9pt;
+  --space-divider: 1.2em;
+  --space-cover-top: 58mm;
+  --space-cover-title-gap: 0.55em;
+  --space-cover-subtitle-gap: 0.85em;
+  --space-cover-meta-gap: 2.0em;
+  --space-heading-underline: 0.25em;
+  --space-list-indent: 1.6em;
+  --space-table-top: 0.6em;
+  --space-table-bottom: 0.9em;
+  --letter-spacing-cover: 0.08em;
+  --text-indent: 2em;
+  --table-width: 100%;
+  --table-font: var(--fs-small);
+  --border-divider: 0.5pt solid var(--color-divider);
+  --border-table: 0.5pt solid #BFCBD9;
+  --color-code-bg: #F2F6FC;
+  --color-code-text: #B3261E;
+  --color-table-head: #EAF2FB;
+  --color-blockquote-bg: #F5F7FA;
+}
+
+body {
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--color-text);
+  background: var(--color-background);
+  max-width: var(--page-content-width);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+section[role="cover"] {
+  text-align: center;
+}
+
+section[role="cover"] p {
+  text-align: center;
+  text-indent: var(--space-none);
+  margin-left: var(--space-none);
+  margin-right: var(--space-none);
+}
+
+.cover-category {
+  margin-top: var(--space-cover-top);
+  margin-bottom: var(--space-none);
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-category);
+  font-weight: var(--fw-bold);
+  color: var(--color-primary);
+  letter-spacing: var(--letter-spacing-cover);
+}
+
+.cover-title {
+  margin-top: var(--space-cover-title-gap);
+  margin-bottom: var(--space-none);
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-title);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-bold);
+  color: var(--color-heading);
+}
+
+.cover-subtitle {
+  margin-top: var(--space-cover-subtitle-gap);
+  margin-bottom: var(--space-none);
+  font-family: var(--ff-heading);
+  font-size: var(--fs-cover-subtitle);
+  line-height: var(--lh-heading);
+  font-weight: var(--fw-normal);
+  color: var(--color-primary);
+}
+
+.cover-meta {
+  margin-top: var(--space-cover-meta-gap);
+  margin-bottom: var(--space-none);
+  font-size: var(--fs-small);
+  color: var(--color-textSecondary);
+}
+
+section[role="body"] h1,
+section[role="body"] h2,
+section[role="body"] h3,
+section[role="body"] h4 {
+  font-family: var(--ff-heading);
+  color: var(--color-heading);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+}
+
+section[role="body"] h1 {
+  margin-top: var(--space-h1-top);
+  margin-bottom: var(--space-h1-bottom);
+  font-size: var(--fs-h1);
+}
+
+section[role="body"] h2 {
+  margin-top: var(--space-h2-top);
+  margin-bottom: var(--space-h2-bottom);
+  padding-bottom: var(--space-heading-underline);
+  border-bottom: var(--border-divider);
+  font-size: var(--fs-h2);
+}
+
+section[role="body"] h3 {
+  margin-top: var(--space-h3-top);
+  margin-bottom: var(--space-h3-bottom);
+  font-size: var(--fs-h3);
+}
+
+section[role="body"] h4 {
+  margin-top: var(--space-h4-top);
+  margin-bottom: var(--space-h4-bottom);
+  font-size: var(--fs-h4);
+}
+
+section[role="body"] p.heading-level-3,
+section[role="body"] p.heading-level-4 {
+  font-family: var(--ff-heading);
+  color: var(--color-heading);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-heading);
+  text-align: left;
+  text-indent: var(--space-none);
+}
+
+section[role="body"] p.heading-level-3 {
+  margin-top: var(--space-h3-top);
+  margin-bottom: var(--space-h3-bottom);
+  font-size: var(--fs-h3);
+}
+
+section[role="body"] p.heading-level-4 {
+  margin-top: var(--space-h4-top);
+  margin-bottom: var(--space-h4-bottom);
+  font-size: var(--fs-h4);
+}
+
+section[role="body"] p {
+  margin-top: var(--space-none);
+  margin-bottom: var(--space-paragraph);
+  text-align: justify;
+  text-indent: var(--text-indent);
+  line-height: var(--lh-body);
+}
+
+section[role="body"] ul,
+section[role="body"] ol {
+  margin-top: var(--space-none);
+  margin-bottom: var(--space-paragraph);
+  padding-left: var(--space-list-indent);
+}
+
+section[role="body"] li {
+  margin-top: var(--space-none);
+  margin-bottom: var(--space-list-item);
+  line-height: var(--lh-body);
+  text-align: justify;
+}
+
+section[role="body"] strong {
+  font-weight: var(--fw-bold);
+  color: var(--color-heading);
+}
+
+section[role="body"] code {
+  font-family: var(--ff-code);
+  font-size: var(--fs-code);
+  color: var(--color-code-text);
+  background: var(--color-code-bg);
+  padding: var(--space-code);
+}
+
+section[role="body"] blockquote {
+  margin-top: var(--space-none);
+  margin-bottom: var(--space-paragraph);
+  padding: var(--space-callout);
+  background: var(--color-blockquote-bg);
+  color: var(--color-textSecondary);
+}
+
+section[role="body"] blockquote p {
+  margin-bottom: var(--space-none);
+  color: var(--color-textSecondary);
+  text-indent: var(--space-none);
+}
+
+section[role="body"] table {
+  width: var(--table-width);
+  margin-top: var(--space-table-top);
+  margin-bottom: var(--space-table-bottom);
+  border-collapse: collapse;
+  font-size: var(--table-font);
+  line-height: var(--typography-lineHeight-compact);
+}
+
+section[role="body"] thead {
+  display: table-header-group;
+}
+
+section[role="body"] th {
+  padding: var(--space-table-cell);
+  border: var(--border-table);
+  background: var(--color-table-head);
+  color: var(--color-heading);
+  font-family: var(--ff-heading);
+  font-size: var(--table-font);
+  font-weight: var(--fw-bold);
+  text-align: left;
+  vertical-align: middle;
+}
+
+section[role="body"] td {
+  padding: var(--space-table-cell);
+  border: var(--border-table);
+  font-size: var(--table-font);
+  line-height: var(--typography-lineHeight-compact);
+  text-align: left;
+  vertical-align: top;
+}
+
+section[role="body"] tr {
+  page-break-inside: avoid;
+}
+
+section[role="body"] hr {
+  margin-top: var(--space-divider);
+  margin-bottom: var(--space-divider);
+  border: var(--space-none);
+  border-top: var(--border-divider);
+}
+
+section[role="body"] a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+@page {
+  size: A4;
+  margin: 2.5cm 2.5cm 2.0cm 2.5cm;
+  @bottom-center {
+    content: counter(page);
+    font-family: var(--ff-body);
+    font-size: var(--fs-tiny);
+    color: var(--color-textSecondary);
+  }
+}
+
+@page cover {
+  @bottom-center {
+    content: none;
+  }
+}
+
+section[role="cover"] {
+  page: cover;
+}
+</style>
+</head>
+<body>
+<section role="cover">
+  <p class="cover-category">ESP32 → nRF52 BLE OTA</p>
+  <p class="cover-title">问题方案、优化清单与项目总结</p>
+  <p class="cover-subtitle">ESP32 主机端的云端下载、Flash 存储与 MCUmgr/SMP 无线升级</p>
+  <p class="cover-meta">更新日期：2026-11-18　|　ESP-IDF v6.1、ESP32、NimBLE、LVGL、Zephyr MCUmgr/SMP</p>
+</section>
+<section role="body" data-page-restart="1">
+<div data-src-block="b-0001"></div>
+<div data-src-block="b-0002"></div>
+<div data-src-block="b-0003"></div>
+<div data-src-block="b-0004"></div>
+<div data-src-block="b-0005"></div>
+<div data-src-block="b-0006"></div>
+<div data-src-block="b-0007"></div>
+<div data-src-block="b-0008"></div>
+<div data-src-block="b-0009"></div>
+<div data-src-block="b-0010"></div>
+<div data-src-block="b-0011"></div>
+<div data-src-block="b-0012"></div>
+<div data-src-block="b-0013"></div>
+<div data-src-block="b-0014"></div>
+<div data-src-block="b-0015"></div>
+<div data-src-block="b-0016"></div>
+<div data-src-block="b-0017"></div>
+<div data-src-block="b-0018"></div>
+<div data-src-block="b-0019"></div>
+<div data-src-block="b-0020"></div>
+<div data-src-block="b-0021"></div>
+<div data-src-block="b-0022"></div>
+<div data-src-block="b-0023"></div>
+<div data-src-block="b-0024"></div>
+<div data-src-block="b-0025"></div>
+<div data-src-block="b-0026"></div>
+<div data-src-block="b-0027"></div>
+<div data-src-block="b-0028"></div>
+<div data-src-block="b-0029"></div>
+<div data-src-block="b-0030"></div>
+<div data-src-block="b-0031"></div>
+<div data-src-block="b-0032"></div>
+<div data-src-block="b-0033"></div>
+<div data-src-block="b-0034"></div>
+<div data-src-block="b-0035"></div>
+<div data-src-block="b-0036"></div>
+<div data-src-block="b-0037"></div>
+<div data-src-block="b-0038"></div>
+<div data-src-block="b-0039"></div>
+<div data-src-block="b-0040"></div>
+<div data-src-block="b-0041"></div>
+<div data-src-block="b-0042"></div>
+<div data-src-block="b-0043"></div>
+<div data-src-block="b-0044"></div>
+<div data-src-block="b-0045"></div>
+<div data-src-block="b-0046"></div>
+<div data-src-block="b-0047"></div>
+<div data-src-block="b-0048"></div>
+<div data-src-block="b-0049"></div>
+<div data-src-block="b-0050"></div>
+<div data-src-block="b-0051"></div>
+<div data-src-block="b-0052"></div>
+<div data-src-block="b-0053"></div>
+<div data-src-block="b-0054"></div>
+<div data-src-block="b-0055"></div>
+<div data-src-block="b-0056"></div>
+<div data-src-block="b-0057"></div>
+<div data-src-block="b-0058"></div>
+<div data-src-block="b-0059"></div>
+<div data-src-block="b-0060"></div>
+<div data-src-block="b-0061"></div>
+<div data-src-block="b-0062"></div>
+<div data-src-block="b-0063"></div>
+<div data-src-block="b-0064"></div>
+<div data-src-block="b-0065"></div>
+<div data-src-block="b-0066"></div>
+<div data-src-block="b-0067"></div>
+<div data-src-block="b-0068"></div>
+<div data-src-block="b-0069"></div>
+<div data-src-block="b-0070"></div>
+<div data-src-block="b-0071"></div>
+<div data-src-block="b-0072"></div>
+<div data-src-block="b-0073"></div>
+<div data-src-block="b-0074"></div>
+<div data-src-block="b-0075"></div>
+<div data-src-block="b-0076"></div>
+<div data-src-block="b-0077"></div>
+<div data-src-block="b-0078"></div>
+<div data-src-block="b-0079"></div>
+<div data-src-block="b-0080"></div>
+<div data-src-block="b-0081"></div>
+<div data-src-block="b-0082"></div>
+<div data-src-block="b-0083"></div>
+<div data-src-block="b-0084"></div>
+<div data-src-block="b-0085"></div>
+<div data-src-block="b-0086"></div>
+<div data-src-block="b-0087"></div>
+<div data-src-block="b-0088"></div>
+<div data-src-block="b-0089"></div>
+<div data-src-block="b-0090"></div>
+<div data-src-block="b-0091"></div>
+<div data-src-block="b-0092"></div>
+<div data-src-block="b-0093"></div>
+<div data-src-block="b-0094"></div>
+<div data-src-block="b-0095"></div>
+<div data-src-block="b-0096"></div>
+<div data-src-block="b-0097"></div>
+<div data-src-block="b-0098"></div>
+<div data-src-block="b-0099"></div>
+</section>
+</body>
+</html>

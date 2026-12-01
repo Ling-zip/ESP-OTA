@@ -1,0 +1,26 @@
+# LVGL 的渲染链路（lv_timer_handler → 重绘 → 绘制）很吃栈，
+# 默认 3584 字节会在 disp_flush 期间触发 "stack overflow in task main"，
+# 因此提到 8192（Zephyr 参考工程 prj.conf 里也是同样原因把 MAIN_STACK 加到 8192）
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# ---- 蓝牙 / NimBLE ----
+# components/smp_dfu 是 BLE central（NimBLE host + GATT client + SM），
+# 缺少下面这些，bt 组件会变成空组件，host/ble_hs.h 等头文件全部找不到。
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=y
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
+CONFIG_BT_NIMBLE_GATT_CLIENT=y
+CONFIG_BT_NIMBLE_GATT_SERVER=y
+CONFIG_BT_NIMBLE_SECURITY_ENABLE=y
+CONFIG_BT_NIMBLE_SM_LEGACY=y
+CONFIG_BT_NIMBLE_SM_SC=y
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=3
+
+# ---- 省 Flash ----
+# main.c 里 MQTT 走的是明文 mqtt://1883，没有使用 TLS，证书包完全用不上。
+# 该证书包（x509_crt_bundle）在 2MB flash 上占约 66KB，关掉它给 app 腾空间。
+# 如果以后改用 mqtts://8883 或 https，请改回 y，并在 mqtt_cfg 里恢复 crt_bundle_attach。
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=n

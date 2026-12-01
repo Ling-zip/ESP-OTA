@@ -1,0 +1,28 @@
+## IDF Component Manager Manifest File
+dependencies:
+  ## Required IDF version
+  idf:
+    version: '>=4.1.0'
+  # # Put list of dependencies here
+  # # For components maintained by Espressif:
+  # component: "~1.0.0"
+  # # For 3rd party components:
+  # username/component: ">=1.0.0,<2.0.0"
+  # username2/component2:
+  #   version: "~1.0.0"
+  #   # For transient dependencies `public` flag can be set.
+  #   # `public` flag doesn't have an effect dependencies of the `main` component.
+  #   # All dependencies of `main` are public by default.
+  #   public: true
+  lvgl/lvgl: ^9.6.0~1
+  espressif/mqtt: ^1.1.0
+  espp/wifi: ^1.3.8
+  # 官方示例公共组件：提供 example_connect()，负责 Wi-Fi/以太网连接
+  protocol_examples_common:
+    path: ${IDF_PATH}/examples/common_components/protocol_examples_common
+
+  # NimBLE 中央设备工具（struct peer / peer_chr_find_uuid 等）。
+  # 注意：IDF 6.x 起 nimble_central_utils 不再是内核组件，只作为示例公共代码提供，
+  # 必须用 path 依赖指向 $IDF_PATH/examples 下的目录，smp_dfu 才能解析到它。
+  nimble_central_utils:
+    path: ${IDF_PATH}/examples/bluetooth/nimble/common/nimble_central_utils
