@@ -46,9 +46,6 @@ static const ble_uuid_t * remote_chr_uuid = SMP_BT_CHR_UUID_VAL;
 static void blecent_scan(void);
 int blecent_gap_event(struct ble_gap_event * event, void * arg);
 
-/* IDF 6.x 的 store/config/ble_store_config.h 已不再声明这个函数（虽然 .c 里还有实现），
- * 官方示例 blecent / bleprph 也是在本文件里自己声明一次。少了它就会报
- * implicit declaration of function 'ble_store_config_init'。 */
 void ble_store_config_init(void);
 
 void blecent_on_reset(int reason)
@@ -56,6 +53,10 @@ void blecent_on_reset(int reason)
     MODLOG_DFLT(ERROR, "Resetting state; reason=%d\n", reason);
 }
 
+/**
+ * @brief 协议栈同步（controller层和core层的同步）
+ *
+ */
 void blecent_on_sync(void)
 {
     int rc;
@@ -69,14 +70,17 @@ void blecent_on_sync(void)
 }
 
 /**
- * 对端服务发现完成后调用。
+ * @brief 服务发现完成后调用
+ *
+ * @param peer
+ * @param status
+ * @param arg
  */
 static void blecent_on_disc_complete(const struct peer * peer, int status, void * arg)
 {
-
     if (status != 0)
     {
-        /* 服务发现失败，断开连接 */
+        //发现失败
         MODLOG_DFLT(
             ERROR,
             "Error: Service discovery failed; status=%d "
@@ -87,21 +91,21 @@ static void blecent_on_disc_complete(const struct peer * peer, int status, void 
         return;
     }
 
-    /* 服务发现成功，此时已拿到对端支持的服务、特征和描述符完整列表 */
+    //发现成功
     MODLOG_DFLT(
         INFO,
         "Service discovery complete; status=%d "
         "conn_handle=%d\n",
         status, peer->conn_handle
     );
-
-    /* 对对端执行三步 GATT 流程：读、写、订阅 ANS 的通知 */
 }
 
 /**
- * 判断是否应尝试连接该广播的发送方。
- * 广播为可连接、且广播数据里带目标 128 位服务 UUID 时返回 1。
- * 注意：uuid 列表为空时 fields.uuids128 是 NULL，必须先看 num_uuids128。
+ * @brief 判断是否要连接
+ *
+ * @details 这里使用被动连接，扫描过滤服务uuid来判断是否是要连接的设备
+ * @param disc 连接设备参数
+ * @return int
  */
 static int blecent_should_connect(const struct ble_gap_disc_desc * disc)
 {
@@ -114,16 +118,17 @@ static int blecent_should_connect(const struct ble_gap_disc_desc * disc)
         return 0;
     }
 
+    //从对端设备参数中获取广播参数
     rc = ble_hs_adv_parse_fields(&fields, disc->data, disc->length_data);
     if (rc != 0)
     {
         return 0;
     }
 
-    /* 广播里没有 128 位 UUID 时 fields.uuids128 是 NULL，
-     * 不能直接解引用；num_uuids128 为 0 时循环本来也不会进来。 */
+    //过滤uuid
     for (int i = 0; i < fields.num_uuids128; i++)
     {
+        //比较两个uuid
         if (ble_uuid_cmp(&fields.uuids128[i].u, remote_svc_uuid) == 0)
         {
             return 1;
@@ -134,8 +139,9 @@ static int blecent_should_connect(const struct ble_gap_disc_desc * disc)
 }
 
 /**
- * 该广播“值得连接”时，连接其发送方。
- * 判断标准：广播为可连接，且广播里带目标 128 位服务 UUID。
+ * @brief 先判断是否是要连接的，再发起连接
+ *
+ * @param disc
  */
 static void blecent_connect_if_interesting(void * disc)
 {
@@ -168,6 +174,7 @@ static void blecent_connect_if_interesting(void * disc)
     /* 尝试连接广播方，超时 30 秒（30000 ms） */
     addr = &((struct ble_gap_disc_desc *)disc)->addr;
 
+    //开始连接
     rc = ble_gap_connect(own_addr_type, addr, 30000, NULL, blecent_gap_event, NULL);
     if (rc != 0)
     {
@@ -181,19 +188,26 @@ static void blecent_connect_if_interesting(void * disc)
     }
 }
 
+/**
+ * @brief 连接事件回调函数
+ *
+ * @param event
+ * @param arg
+ * @return int
+ */
 int blecent_gap_event(struct ble_gap_event * event, void * arg)
 {
-    struct ble_gap_conn_desc desc;
-    struct ble_hs_adv_fields fields;
+    struct ble_gap_conn_desc desc;//连接描述符
+    struct ble_hs_adv_fields fields;//广播数据
     int rc;
 
     switch (event->type)
     {
+        //检测到新的广播报告
         case BLE_GAP_EVENT_DISC:
-        { //检测到新的广播报告
+        {
             char mac[18];
 
-            /* 空口地址是小端存储，倒过来打印才是人看的顺序 */
             snprintf(
                 mac, sizeof(mac), "%02x:%02x:%02x:%02x:%02x:%02x", event->disc.addr.val[5], event->disc.addr.val[4],
                 event->disc.addr.val[3], event->disc.addr.val[2], event->disc.addr.val[1], event->disc.addr.val[0]
@@ -203,44 +217,45 @@ int blecent_gap_event(struct ble_gap_event * event, void * arg)
                                          event->disc.length_data); //获取广播报告到fields
             if (rc != 0)
             {
-                /* 解析失败以前是静默 return，先把这种情况暴露出来 */
                 ESP_LOGW(tag, "adv parse fail rc=%d mac=%s event_type=%d len=%d", rc, mac, event->disc.event_type, event->disc.length_data);
                 return 0;
             }
 
-            /* GAP 发现过程中收到一条广播报告 打印*/
-            print_adv_fields(&fields);
+            print_adv_fields(&fields); //打印收到的广播数据
 
-            /* 若该广播方值得连接，则尝试连接 */
-            blecent_connect_if_interesting(&event->disc);
+            blecent_connect_if_interesting(&event->disc); //连接
             return 0;
         }
 
+        //连接成功
         case BLE_GAP_EVENT_CONNECT:
-            /* 新连接建立，或连接尝试失败 */
+        {
+            //如果连接成功
             if (event->connect.status == 0)
             {
-                /* 连接建立成功 */
                 MODLOG_DFLT(INFO, "Connection established ");
 
+                //交换MTU
                 ble_gattc_exchange_mtu(event->connect.conn_handle, NULL, NULL);
 
+                //获取对端连接句柄
                 rc = ble_gap_conn_find(event->connect.conn_handle, &desc);
                 assert(rc == 0);
-                print_conn_desc(&desc);
+                print_conn_desc(&desc);//打印连接句柄
                 MODLOG_DFLT(INFO, "\n");
 
-                /* 记录对端 */
+                //存此连接句柄到peer中
                 rc = peer_add(event->connect.conn_handle);
                 if (rc != 0)
                 {
                     MODLOG_DFLT(ERROR, "Failed to add peer; rc=%d\n", rc);
                     return 0;
                 }
-                /* 记录最近一次连接，按键 2 要用 */
+                
+                //获取此次连接的连接句柄
                 peer_handle = peer_find(event->connect.conn_handle);
 
-                /* 执行服务发现 */
+                //服务发现
                 rc = peer_disc_all(event->connect.conn_handle, blecent_on_disc_complete, NULL);
                 if (rc != 0)
                 {
@@ -251,25 +266,26 @@ int blecent_gap_event(struct ble_gap_event * event, void * arg)
             }
             else
             {
-                /* 连接失败，恢复扫描 */
+                //连接失败
                 MODLOG_DFLT(ERROR, "Error: Connection failed; status=%d\n", event->connect.status);
                 blecent_scan();
                 conn_flag = false;
             }
-
+        }
             return 0;
 
+        //断开连接
         case BLE_GAP_EVENT_DISCONNECT:
-            /* 连接已断开 */
+            
             MODLOG_DFLT(INFO, "disconnect; reason=%d ", event->disconnect.reason);
             print_conn_desc(&event->disconnect.conn);
             MODLOG_DFLT(INFO, "\n");
 
-            /* 删除对端记录 */
+            //删除对端连接参数
             peer_delete(event->disconnect.conn.conn_handle);
             peer_handle = NULL;
 
-            /* 恢复扫描 */
+            //重新开始扫描
             blecent_scan();
             conn_flag = false;
             return 0;
@@ -278,8 +294,9 @@ int blecent_gap_event(struct ble_gap_event * event, void * arg)
             MODLOG_DFLT(INFO, "discovery complete; reason=%d\n", event->disc_complete.reason);
             return 0;
 
+        //加密状态发生变化
         case BLE_GAP_EVENT_ENC_CHANGE:
-            /* 该连接的加密状态发生变化 */
+            
             MODLOG_DFLT(INFO, "encryption change event; status=%d ", event->enc_change.status);
             rc = ble_gap_conn_find(event->enc_change.conn_handle, &desc);
             assert(rc == 0);
@@ -289,9 +306,9 @@ int blecent_gap_event(struct ble_gap_event * event, void * arg)
         case BLE_GAP_EVENT_CACHE_ASSOC:
             return 0;
 
+        // 收到对端发来的通知或指示
         case BLE_GAP_EVENT_NOTIFY_RX:
         {
-            /* 收到对端发来的通知或指示 */
             uint16_t nlen = OS_MBUF_PKTLEN(event->notify_rx.om);
             static uint8_t nbuf[512];
 
@@ -314,32 +331,37 @@ int blecent_gap_event(struct ble_gap_event * event, void * arg)
             return 0;
         }
 
+        //更新MTU
         case BLE_GAP_EVENT_MTU:
             MODLOG_DFLT(
                 INFO, "mtu update event; conn_handle=%d cid=%d mtu=%d\n", event->mtu.conn_handle, event->mtu.channel_id, event->mtu.value
             );
             return 0;
 
+        //重新开始配对
         case BLE_GAP_EVENT_REPEAT_PAIRING:
-            /* 删除旧绑定 */
+            
             rc = ble_gap_conn_find(event->repeat_pairing.conn_handle, &desc);
             assert(rc == 0);
+            //删除此连接的配对参数
             ble_store_util_delete_peer(&desc.peer_id_addr);
 
-            /* 返回 BLE_GAP_REPEAT_PAIRING_RETRY，让主机继续配对流程 */
             return BLE_GAP_REPEAT_PAIRING_RETRY;
         default:
             return 0;
     }
 }
 
+/**
+ * @brief 主机扫描
+ * 
+ */
 static void blecent_scan(void)
 {
     uint8_t own_addr_type; //本机地址类型
     struct ble_gap_disc_params disc_params = {0};
     int rc;
 
-    /* 确定扫描时使用的地址类型（暂不使用隐私地址） */
     rc = ble_hs_id_infer_auto(0, &own_addr_type); //获取本机地址类型
     if (rc != 0)
     {
@@ -367,12 +389,17 @@ static void blecent_scan(void)
     }
 }
 
+/**
+ * @brief 停止蓝牙流程
+ * 
+ */
 void ble_stop(void)
 {
     //终止扫描
     ble_gap_disc_cancel();
 
-    if (conn_flag = true)
+    //如果有连接
+    if (conn_flag == true)
     {
         //断开连接,原因：本地主动断开
         ble_gap_terminate(peer_handle->conn_handle, BLE_ERR_CONN_TERM_LOCAL);
@@ -427,5 +454,4 @@ void ble_init(void)
     ble_store_config_init(); //配置主机，设置处理安全材料读取、写入和删除的存储回调。
 
     nimble_port_freertos_init(blecent_host_task); ///创建一个运行 nimble 的freertos任务。它会借助 esp_nimble_enable() 启用 nimble 协议栈。
-
 }

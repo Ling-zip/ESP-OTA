@@ -11,8 +11,6 @@ extern "C" {
  * 内部会做 nvs_flash_init / nimble_port_init / peer_init / ble_store_config_init，
  * 最后创建 NimBLE 主机任务。函数返回后协议栈在独立任务里运行。
  *
- * @note 只能调用一次。重复调用会重复初始化协议栈，导致堆被耗尽或直接崩溃，
- *       调用方需要自己保证（UI 层已用按钮置灰 + 静态标志位做保护）。
  */
 void ble_init(void);
 

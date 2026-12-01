@@ -36,7 +36,6 @@ static uint8_t s_wait_seq;
 bool dfu_finsh = false;
 bool confirm = true;
 
-/* ---------- 应答解析出来的内容 ---------- */
 static uint32_t s_rsp_rc;        /* 0 = 成功，其他值见 mcumgr 错误码 */
 static uint32_t s_rsp_off;       /* 上传应答里的"下一片偏移" */
 static uint32_t s_max_payload;   /* mcumgr params 应答：对端能收的最大载荷 */

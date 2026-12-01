@@ -41,6 +41,14 @@ bool wifi_flag = false;
 static bool ble_started = false;
 static esp_mqtt_client_handle_t client;
 
+/**
+ * @brief MQTT事件处理
+ *
+ * @param handler_args
+ * @param base
+ * @param event_id
+ * @param event_data
+ */
 static void mqtt_event_handler(void * handler_args, esp_event_base_t base, int32_t event_id, void * event_data)
 {
     ESP_LOGD(TAG_M, "Event dispatched from event loop base=%s, event_id=%" PRIi32, base, event_id);
@@ -102,16 +110,18 @@ static void mqtt_event_handler(void * handler_args, esp_event_base_t base, int32
     }
 }
 
+/**
+ * @brief 开始MQTT连接
+ *
+ */
 static void mqtt_app_start(void)
 {
+    //配置连接参数
     const esp_mqtt_client_config_t mqtt_cfg = {
         .broker =
             {
                 .address.uri = "mqtt://mqtts.heclouds.com:1883", //服务器地址
-                /* 注意：这里是明文 mqtt://（1883），不走 TLS，所以不需要证书包。
-                 * 关掉 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE 可为固件省下约 66KB flash。
-                 * 将来若改用 mqtts://（8883），要重新打开该选项并在此恢复：
-                 *   .verification.crt_bundle_attach = esp_crt_bundle_attach, */
+
             },
         .credentials = {
             .username = "VIt4YXn8kh",  //产品ID
@@ -122,14 +132,23 @@ static void mqtt_app_start(void)
     };
 
     ESP_LOGI(TAG_M, "[APP] Free memory: %" PRIu32 " bytes", esp_get_free_heap_size());
-    client = esp_mqtt_client_init(&mqtt_cfg);
+    client = esp_mqtt_client_init(&mqtt_cfg); //初始化参数，获得连接句柄
     /* The last argument may be used to pass data to the event handler, in this example mqtt_event_handler */
-    esp_mqtt_client_register_event(client, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL);
-    esp_mqtt_client_start(client);
+    esp_mqtt_client_register_event(client, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL); //注册事件函数
+    esp_mqtt_client_start(client);                                                      //开始连接
 }
 
-static void event_handler(void * arg, esp_event_base_t event_base, int32_t event_id, void * event_data)
+/**
+ * @brief WIFI事件函数
+ *
+ * @param arg
+ * @param event_base
+ * @param event_id
+ * @param event_data
+ */
+static void wiif_event_handler(void * arg, esp_event_base_t event_base, int32_t event_id, void * event_data)
 {
+    //
     if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_CONNECTED)
     {
         wifi_flag = true;
@@ -165,9 +184,9 @@ void wifi_init(void)
 
     esp_netif_init(); //初始化LWIP协议栈
 
-    esp_event_loop_create_default();                                                 //创建默认事件组
-    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &event_handler, NULL);  //向事件组注册事件（WIFI)
-    esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &event_handler, NULL); //向事件组注册事件（IP)
+    esp_event_loop_create_default();                                                      //创建默认事件组
+    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &wiif_event_handler, NULL);  //向事件组注册事件（WIFI)
+    esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &wiif_event_handler, NULL); //向事件组注册事件（IP)
 
     esp_netif_create_default_wifi_sta(); //创建默认的无线局域网站点模式
 
@@ -176,7 +195,12 @@ void wifi_init(void)
     esp_wifi_set_config(WIFI_IF_STA, &wifi_cfg); //设置wifi连接目标参数
 }
 
-void lvlg_handler(esp_lvgl_state_t evt)
+/**
+ * @brief LVGL 事件函数
+ *
+ * @param evt
+ */
+static void lvlg_handler(esp_lvgl_state_t evt)
 {
     static uint32_t len;
     al_evt = evt;
@@ -187,12 +211,14 @@ void lvlg_handler(esp_lvgl_state_t evt)
             esp_wifi_start();
 
             break;
+
         case ESP_WIFI_CLOSED:
         {
             esp_wifi_stop();
         }
 
         break;
+
         case ESP_DFU_CONNECTEDING:
         {
             if (peer_handle != NULL)
@@ -211,6 +237,7 @@ void lvlg_handler(esp_lvgl_state_t evt)
             }
         }
         break;
+
         case ESP_DFU_NEXT:
         {
             if (peer_handle != NULL)
@@ -219,6 +246,7 @@ void lvlg_handler(esp_lvgl_state_t evt)
             }
         }
         break;
+
         case ESP_BLE_CONNECTEDING:
         {
             if (!ble_started)
@@ -239,13 +267,11 @@ void lvlg_handler(esp_lvgl_state_t evt)
         }
 
         break;
+
         case ESP_HTTP_CONNECTEDING:
             http_start();
-
             break;
-        case ESP_HTTP_CLOSED:
 
-            break;
         case ESP_MQTT_CONNECTEDING:
         {
             if (wifi_flag == true)
@@ -254,6 +280,7 @@ void lvlg_handler(esp_lvgl_state_t evt)
             }
         }
         break;
+
         case ESP_MQTT_CLOSED:
         {
             esp_mqtt_client_stop(client);
@@ -270,14 +297,14 @@ void app_main(void)
 {
     esp_err_t err;
 
-    err = spi_lcd_init();
+    err = spi_lcd_init();//初始化SPI
     if (err != ESP_OK)
     {
         printf("spi_lcd_init failed: %s\n", esp_err_to_name(err));
     }
 
-    lcd_init();
-    esp_lvgl_init();
+    lcd_init();//初始化LCD
+    esp_lvgl_init();//初始化LVGL
 
     ESP_ERROR_CHECK(nvs_flash_init());
 
