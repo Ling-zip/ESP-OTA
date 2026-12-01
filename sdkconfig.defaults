@@ -19,6 +19,14 @@ CONFIG_BT_NIMBLE_SM_LEGACY=y
 CONFIG_BT_NIMBLE_SM_SC=y
 CONFIG_BT_NIMBLE_MAX_CONNECTIONS=3
 
+# ---- 分区表 ----
+# IDF 默认的 "Single factory app" 只给 app 1MB（0x100000），
+# 而 LVGL9 + WiFi + NimBLE 的本工程镜像约 1.46MB，链接后 app_check_size 会报
+# "app partition is too small"。改用仓库里的 partitions.csv：
+# factory 1600K @0x10000 + storage 384K @0x1A0000，正好铺满 2MB flash。
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
 # ---- 省 Flash ----
 # main.c 里 MQTT 走的是明文 mqtt://1883，没有使用 TLS，证书包完全用不上。
 # 该证书包（x509_crt_bundle）在 2MB flash 上占约 66KB，关掉它给 app 腾空间。
