@@ -372,7 +372,7 @@ void ble_stop(void)
     //终止扫描
     ble_gap_disc_cancel();
 
-    if (conn_flag = true)
+    if (conn_flag == true)
     {
         //断开连接,原因：本地主动断开
         ble_gap_terminate(peer_handle->conn_handle, BLE_ERR_CONN_TERM_LOCAL);
